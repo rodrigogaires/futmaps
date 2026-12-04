@@ -764,7 +764,7 @@ function lgEsp(slug,name){if(SLUGPT[slug])return SLUGPT[slug];const k=norm(name|
  if(/qualif/.test(k))return'Eliminatórias';if(/world cup/.test(k))return'Copa do Mundo';if(/friendl/.test(k))return'Amistoso';return(name||'').replace(/^\d{4}(-\d{2,4})?\s+/,'')}
 const minOf=c=>{const v=(c&&c.displayValue||'').match(/\d+/g);return v?v.reduce((s,x)=>s+ +x,0):0};
 async function espFind(m){const ymd=m.d.replace(/-/g,'');let best=null;
- for(const slug of espSlugs(m)){const ck=`fm_es_${slug}_${ymd}`;let ev=lsGet(ck);
+ for(const slug of espSlugs(m)){const ck=`fm_es3_${slug}_${ymd}`;let ev=lsGet(ck);
   if(!ev){const j=await espn('scoreboard',slug,{dates:ymd});if(!j)continue;
    ev=(j.events||[]).map(e=>{const c=(e.competitions||[])[0]||{};const t=c.competitors||[];const H=t.find(x=>x.homeAway==='home')||t[0]||{},A=t.find(x=>x.homeAway==='away')||t[1]||{};const nm=x=>x.team&&(x.team.displayName||x.team.name)||'';
     return[e.id,nm(H),nm(A),+H.score,+A.score,(e.season&&e.season.slug)||'',(j.leagues&&j.leagues[0]&&j.leagues[0].name)||'',+c.attendance||0] });
@@ -780,7 +780,7 @@ async function espDetail(b){const j=await espn('summary',b.slug==='all'?'all':b.
   const as=e.participants&&e.participants[1]&&e.participants[1].athlete&&e.participants[1].athlete.displayName||'';return{p,a:/own goal/i.test(t)?'':as,t:e.team&&e.team.displayName||'',min:minOf(e.clock),own:/own goal/i.test(t),pen:/penalty/i.test(t)}}).filter(x=>x.p);
  if(!g.length)g=(hc.details||[]).filter(d=>d.scoringPlay).map(d=>({p:d.athletesInvolved&&d.athletesInvolved[0]&&d.athletesInvolved[0].displayName||'',t:tid[d.team&&d.team.id]||'',min:minOf(d.clock),own:!!d.ownGoal,pen:!!d.penaltyKick})).filter(x=>x.p);
  const pl=[];(j.rosters||[]).forEach(r=>(r.roster||[]).forEach(p=>{const on=p.starter||p.subbedIn===true||(p.subbedIn&&p.subbedIn.didSub);if(on&&p.athlete)pl.push({p:p.athlete.displayName,t:r.team&&r.team.displayName||'',pos:p.position&&p.position.abbreviation||''})}));
- const lg=lgEsp(b.slug,(j.header&&j.header.league&&j.header.league.name)||b.lg);const gi=j.gameInfo||{};const att=+gi.attendance||+hc.attendance||b.att||0;const of=(gi.officials||[])[0];const ref=of&&(of.displayName||of.fullName)||'';const ven=gi.venue&&gi.venue.fullName||'';return{fid:'e'+b.id,g,p:pl,lg,src:'espn',v:2,att,ref,ven}}
+ const lg=lgEsp(b.slug,(j.header&&j.header.league&&j.header.league.name)||b.lg);const gi=j.gameInfo||{};const att=+gi.attendance||+hc.attendance||b.att||0;const of=(gi.officials||[])[0];const ref=of&&(of.displayName||of.fullName)||'';const ven=gi.venue&&gi.venue.fullName||'';return{fid:'e'+b.id,g,p:pl,lg,src:'espn',v:3,att,ref,ven}}
 const LD={on(){const l=$('#ld');l.hidden=false;l.classList.remove('out','gol');this.set(0,1,'Aquecendo…','Procurando teus jogos na ESPN',0,0)},
  set(i,n,t,sub,ok,miss){const pr=n?i/n:0;$('#ldN').textContent=t;$('#ldM').textContent=sub;$('#ldBar').style.width=(pr*100)+'%';$('#ldOk').textContent=ok;$('#ldMiss').textContent=miss;$('#ldBall').setAttribute('transform',`translate(${40+pr*225} ${90+Math.sin(i*1.7)*34})`)},
  async off(ok){const l=$('#ld');if(ok){$('#ldBall').setAttribute('transform','translate(292 90)');l.classList.add('gol');await new Promise(r=>setTimeout(r,1600))}l.classList.add('out');await new Promise(r=>setTimeout(r,400));l.hidden=true}};
@@ -788,7 +788,7 @@ function missUI(){const ms=S.matches.filter(m=>m.xm).sort((a,b)=>b.d.localeCompa
  el.innerHTML=ms.length?`<details class="miss"><summary>Ver os ${ms.length} jogos que não achei</summary><ul>${ms.map(m=>`<li><span>${esc(team(m.h).n)} ${m.hg}×${m.ag} ${esc(team(m.a).n)}</span><span>${esc(m.d.split('-').reverse().join('/'))}</span></li>`).join('')}</ul><p class="hint">Geralmente são campeonatos estaduais de acesso, copas regionais e jogos de base, que a ESPN não cobre.</p></details>`:''}
 async function enrich(){const btn=$('#enrBtn'),out=$('#enrMsg');const say=t=>out.textContent=t;
  if(!/^https?:/.test(location.protocol)){say('Abre pelo site publicado na Vercel pra buscar os detalhes.');return}
- const todo=S.matches.filter(m=>!m.x||m.x.none||m.x.v!==2);if(!todo.length){say('Todos os jogos que a ESPN cobre já têm detalhes.');missUI();return}
+ const todo=S.matches.filter(m=>!m.x||m.x.none||m.x.v!==3);if(!todo.length){say('Todos os jogos que a ESPN cobre já têm detalhes.');missUI();return}
  btn.disabled=true;let done=0,miss=0;LD.on();
  for(const m of todo){const i=done+miss;LD.set(i,todo.length,`Jogo ${i+1} de ${todo.length}`,`${team(m.h).n} × ${team(m.a).n} · ${m.d.split('-').reverse().join('/')}`,done,miss);say(`Buscando na ESPN: jogo ${i+1} de ${todo.length}…`);
   try{const b=await espFind(m);const x=b&&await espDetail(b);if(x&&(x.g.length||x.p.length)){m.x=x;delete m.xm;done++}else{if(!m.x||!m.x.src)m.xm=1;miss++}}catch(e){miss++}
@@ -796,7 +796,7 @@ async function enrich(){const btn=$('#enrBtn'),out=$('#enrMsg');const say=t=>out
  LD.set(todo.length,todo.length,'Apito final',`${done} jogos com detalhes`,done,miss);
  save();await LD.off(done>0);ui();missUI();btn.disabled=false;
  say(`Pronto: ${done} jogos com detalhes, ${miss} não achei na ESPN. Abre o formato Craques.`)}
-$('#enrBtn').onclick=enrich;missUI();
+$('#enrBtn').onclick=enrich;missUI();try{Object.keys(localStorage).filter(k=>k.startsWith('fm_es_')||k.startsWith('fm_af_ts_')).forEach(k=>localStorage.removeItem(k))}catch(e){}
 function route(){const rec=location.hash==='#recap';$('#vLand').hidden=rec;$('#vRecap').hidden=!rec;
  $('#nav').innerHTML=rec?'<button class="btn ghost" type="button" id="toLand">↺ Trocar recap</button><button class="btn ghost" type="button" id="toList">Teus jogos</button>':'<a href="#como" id="navComo">Como funciona</a><a href="#recap">Abrir meu recap</a>';
  if(rec){$('#toLand').onclick=()=>{location.hash='';window.scrollTo(0,0)};$('#toList').onclick=()=>$('#dados').scrollIntoView({behavior:'smooth'});window.scrollTo(0,0);render()}
