@@ -490,28 +490,37 @@ const GEO=[['arena do gremio',-29.974,-51.195,'Porto Alegre'],['beira-rio',-30.0
 const geoOf=n=>{const k=norm(n);return GEO.find(g=>k.includes(g[0]))||null};
 const SA=[[-77.5,8.5],[-75,11],[-72,12],[-68,11],[-63,10.7],[-60,8.5],[-57,6],[-53,5.5],[-51,4],[-50,1.5],[-48.5,-1],[-44.5,-2.5],[-41,-3],[-38,-4],[-35.2,-5.5],[-35,-9],[-37,-11],[-39,-14],[-39,-18],[-40.5,-21],[-42,-23],[-45,-23.8],[-48.5,-26],[-48.7,-28.5],[-50.5,-31],[-53,-33.7],[-55,-35],[-57.5,-35.3],[-57,-38],[-62,-39],[-65,-41],[-64,-43],[-67,-46],[-66,-48],[-68.5,-50.5],[-68.5,-52.5],[-70,-55],[-72,-54],[-74,-51],[-75.5,-47],[-73.5,-42],[-73.5,-37],[-71.5,-32],[-71.3,-28],[-70.5,-23],[-70.2,-18.5],[-72,-17],[-76,-14],[-78,-10],[-80,-7],[-81.2,-5],[-80,-2],[-80,1],[-78.5,2.5],[-77.5,4],[-77.3,7]];
 const hav=(a,b)=>{const r=Math.PI/180,dl=(b[0]-a[0])*r,dn=(b[1]-a[1])*r,h=Math.sin(dl/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dn/2)**2;return 12742*Math.asin(Math.sqrt(h))};
-function tMapa(x,p,st){head(x,p);txt(x,'Por onde a bola rolou',M,316,F(400,92,SERIF),p.ink);txt(x,st.label,M,372,F(500,30,SANS),p.mut);
+let WMAP=null,worldLoading=false;
+function loadWorld(){if(WMAP||worldLoading||!/^https?:/.test(location.protocol))return;worldLoading=true;
+ fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json').then(r=>r.json()).then(t=>{WMAP=topoPolys(t);try{render()}catch(e){}}).catch(()=>{worldLoading=false})}
+function topoPolys(t){const tr=t.transform;const arcs=t.arcs.map(a=>{if(!tr)return a;let X=0,Y=0;return a.map(([dx,dy])=>{X+=dx;Y+=dy;return[X*tr.scale[0]+tr.translate[0],Y*tr.scale[1]+tr.translate[1]]})});
+ const arc=i=>i<0?arcs[~i].slice().reverse():arcs[i];const ring=r=>{const o=[];r.forEach((i,k)=>{const a=arc(i);o.push(...(k?a.slice(1):a))});return o};
+ const out=[];(t.objects.countries.geometries||[]).forEach(g=>{if(g.type==='Polygon')out.push(g.arcs.map(ring));else if(g.type==='MultiPolygon')g.arcs.forEach(p=>out.push(p.map(ring)))});
+ return out.filter(pl=>pl[0].some(([,la])=>la>-58))}
+const mil=la=>{const c=Math.max(-80,Math.min(84,la));return 1.25*Math.log(Math.tan(Math.PI/4+.4*c*Math.PI/180))*180/Math.PI};
+function tMapa(x,p,st){head(x,p);txt(x,'Por onde a bola rolou',M,316,F(400,92,SERIF),p.ink);txt(x,st.label,M,372,F(500,30,SANS),p.mut);loadWorld();
  const pts=st.grounds.map(g=>{const q=geoOf(g.name);return q?{g,lat:q[1],lon:q[2],city:q[3]}:null}).filter(Boolean);
  const fx=M-40,fy=420,fw=W-2*M+80,fh=1040;x.fillStyle=p.surf;rr(x,fx,fy,fw,fh,40);x.fill();
  if(!pts.length){empty(x,p,fy+fh/2);return}
- const inSA=q=>q.lon<-30&&q.lat<15,sa=pts.filter(inSA),out=pts.filter(q=>!inSA(q));const main=sa.length>=out.length?sa:out,rest=main===sa?out:sa;
- let la0=Math.min(...main.map(q=>q.lat)),la1=Math.max(...main.map(q=>q.lat)),lo0=Math.min(...main.map(q=>q.lon)),lo1=Math.max(...main.map(q=>q.lon));
- const minS=12,isSA=main===sa;const cLa=isSA?-21:(la0+la1)/2,cLo=isSA?-58:(lo0+lo1)/2;let sLa=isSA?74:Math.max(la1-la0,minS)*1.35,sLo=isSA?50:Math.max(lo1-lo0,minS)*1.35;const k=Math.cos(cLa*Math.PI/180);
- const asp=fw/fh;if(sLo*k/sLa<asp)sLo=sLa*asp/k;else sLa=sLo*k/asp;
- const P=(lat,lon)=>[fx+(lon-(cLo-sLo/2))/sLo*fw,fy+((cLa+sLa/2)-lat)/sLa*fh];
+ const inSA=q=>q.lon<-30&&q.lat<15,allSA=pts.every(inSA);let cLo,cY,sLo,sY;
+ if(allSA){cLo=-58;cY=mil(-21);sLo=50;sY=mil(16)-mil(-58)}
+ else{const lo0=Math.min(...pts.map(q=>q.lon)),lo1=Math.max(...pts.map(q=>q.lon)),y0=Math.min(...pts.map(q=>mil(q.lat))),y1=Math.max(...pts.map(q=>mil(q.lat)));
+  cLo=(lo0+lo1)/2;cY=(y0+y1)/2;sLo=Math.max(lo1-lo0,16)*1.22+14;sY=Math.max(y1-y0,16)*1.22+14}
+ const asp=fw/fh;if(sLo/sY<asp)sLo=sY*asp;else sY=sLo/asp;if(sLo>360){sLo=360;sY=sLo/asp}
+ const P=(lat,lon)=>[fx+(lon-(cLo-sLo/2))/sLo*fw,fy+((cY+sY/2)-mil(lat))/sY*fh];
  x.save();rr(x,fx,fy,fw,fh,40);x.clip();x.strokeStyle=p.faint;x.lineWidth=2;
- for(let g=Math.ceil((cLo-sLo/2)/5)*5;g<cLo+sLo/2;g+=5){const a=P(0,g);x.beginPath();x.moveTo(a[0],fy);x.lineTo(a[0],fy+fh);x.stroke()}
- for(let g=Math.ceil((cLa-sLa/2)/5)*5;g<cLa+sLa/2;g+=5){const a=P(g,0);x.beginPath();x.moveTo(fx,a[1]);x.lineTo(fx+fw,a[1]);x.stroke()}
- if(main===sa){x.beginPath();SA.forEach(([lo,la],i)=>{const a=P(la,lo);i?x.lineTo(a[0],a[1]):x.moveTo(a[0],a[1])});x.closePath();x.fillStyle=rgba(p.ink,.07);x.fill();x.strokeStyle=rgba(p.ink,.35);x.lineWidth=3;x.stroke()}
- const seq=st.L.map(m=>geoOf(m.g)).filter(Boolean);let km=0;x.strokeStyle=rgba(p.acc,.75);x.lineWidth=4;x.setLineDash([2,14]);x.lineCap='round';
- const inMain=q=>isSA?(q[2]<-30&&q[1]<15):!(q[2]<-30&&q[1]<15);for(let i=1;i<seq.length;i++){const a=seq[i-1],b=seq[i];if(a===b)continue;km+=hav([a[1],a[2]],[b[1],b[2]]);if(!inMain(a)||!inMain(b))continue;const A=P(a[1],a[2]),B=P(b[1],b[2]);const mx=(A[0]+B[0])/2,my=(A[1]+B[1])/2-Math.hypot(B[0]-A[0],B[1]-A[1])*.25;x.beginPath();x.moveTo(A[0],A[1]);x.quadraticCurveTo(mx,my,B[0],B[1]);x.stroke()}
- x.setLineDash([]);const mx=Math.max(...main.map(q=>q.g.n)),boxes=[];
- main.slice().sort((a,b)=>b.g.n-a.g.n).forEach((q,i)=>{const[X,Y]=P(q.lat,q.lon),r=12+22*Math.sqrt(q.g.n/mx);x.fillStyle=rgba(p.acc,.25);x.beginPath();x.arc(X,Y,r+10,0,7);x.fill();x.fillStyle=p.acc;x.beginPath();x.arc(X,Y,r,0,7);x.fill();
-  const t=gshort(q.g.name);x.font=F(700,30,SANS);const tw=x.measureText(t).width;let lx=X+r+14;if(lx+tw>fx+fw-20)lx=X-r-14-tw;const bx=[lx,Y-30,tw,64];
-  if(i<9&&!boxes.some(b=>bx[0]<b[0]+b[2]&&b[0]<bx[0]+bx[2]&&bx[1]<b[1]+b[3]&&b[1]<bx[1]+bx[3])){boxes.push(bx);txt(x,t,lx,Y-2,F(700,30,SANS),p.ink);txt(x,`${q.city} · ${q.g.n}`,lx,Y+30,F(400,24,SANS),p.mut)}});
+ const step=sLo>120?20:sLo>50?10:5;for(let g=Math.ceil((cLo-sLo/2)/step)*step;g<cLo+sLo/2;g+=step){const a=P(0,g);x.beginPath();x.moveTo(a[0],fy);x.lineTo(a[0],fy+fh);x.stroke()}
+ for(let g=-80;g<=80;g+=step){const a=P(g,0);if(a[1]<fy||a[1]>fy+fh)continue;x.beginPath();x.moveTo(fx,a[1]);x.lineTo(fx+fw,a[1]);x.stroke()}
+ if(WMAP){x.fillStyle=rgba(p.ink,.15);x.strokeStyle=p.surf.startsWith('rgba')?p.bg:p.surf;x.lineWidth=1.6;x.lineJoin='round';
+  WMAP.forEach(pl=>{x.beginPath();pl.forEach(r=>r.forEach(([lo,la],i)=>{const a=P(la,lo);i?x.lineTo(a[0],a[1]):x.moveTo(a[0],a[1])}));x.fill('evenodd');x.stroke()})}
+ else if(allSA){x.beginPath();SA.forEach(([lo,la],i)=>{const a=P(la,lo);i?x.lineTo(a[0],a[1]):x.moveTo(a[0],a[1])});x.closePath();x.fillStyle=rgba(p.ink,.07);x.fill();x.strokeStyle=rgba(p.ink,.35);x.lineWidth=3;x.stroke()}
+ const seq=st.L.map(m=>geoOf(m.g)).filter(Boolean);let km=0;x.strokeStyle=rgba(p.acc,.8);x.lineWidth=4;x.setLineDash([2,14]);x.lineCap='round';
+ for(let i=1;i<seq.length;i++){const a=seq[i-1],b=seq[i];if(a===b)continue;km+=hav([a[1],a[2]],[b[1],b[2]]);const A=P(a[1],a[2]),B=P(b[1],b[2]);const mx=(A[0]+B[0])/2,my=(A[1]+B[1])/2-Math.hypot(B[0]-A[0],B[1]-A[1])*.22;x.beginPath();x.moveTo(A[0],A[1]);x.quadraticCurveTo(mx,my,B[0],B[1]);x.stroke()}
+ x.setLineDash([]);const mx=Math.max(...pts.map(q=>q.g.n)),boxes=[];
+ pts.slice().sort((a,b)=>b.g.n-a.g.n).forEach((q,i)=>{const[X,Y]=P(q.lat,q.lon),r=12+22*Math.sqrt(q.g.n/mx);x.fillStyle=rgba(p.acc,.25);x.beginPath();x.arc(X,Y,r+10,0,7);x.fill();x.fillStyle=p.acc;x.beginPath();x.arc(X,Y,r,0,7);x.fill();
+  const t=gshort(q.g.name);x.font=F(700,30,SANS);const tw=Math.max(x.measureText(t).width,(x.font=F(400,24,SANS),x.measureText(`${q.city} · ${q.g.n}`).width));let lx=X+r+14;if(lx+tw>fx+fw-20)lx=X-r-14-tw;const bx=[lx-6,Y-34,tw+12,72];
+  if(i<10&&!boxes.some(b=>bx[0]<b[0]+b[2]&&b[0]<bx[0]+bx[2]&&bx[1]<b[1]+b[3]&&b[1]<bx[1]+bx[3])){boxes.push(bx);x.fillStyle=rgba(p.surf.startsWith('rgba')?p.bg:p.surf,.75);rr(x,bx[0],bx[1],bx[2],bx[3],12);x.fill();txt(x,t,lx,Y-2,F(700,30,SANS),p.ink);txt(x,`${q.city} · ${q.g.n}`,lx,Y+30,F(400,24,SANS),p.mut)}});
  x.restore();
- if(rest.length){const t='Fora do mapa: '+[...new Set(rest.map(q=>q.city))].join(', ');fit(x,t,fw-60,26,500,SANS,18);x.fillStyle=p.mut;x.textAlign='left';x.fillText(t,fx+30,fy+fh-30)}
- const all=st.L.map(m=>geoOf(m.g)).filter(Boolean);for(let i=1;i<all.length;i++){if(all[i]!==all[i-1]&&main!==sa){km+=0}}
  txt(x,Math.round(km).toLocaleString('pt-BR'),M,1650,F(700,130,COND),p.ink);x.font=F(700,130,COND);const kw=x.measureText(Math.round(km).toLocaleString('pt-BR')).width;
  txt(x,'km',M+kw+16,1650,F(400,64,SERIF),p.accT);txt(x,'somando a distância entre um estádio e outro, na ordem dos jogos',M,1702,F(400,30,SANS),p.mut);
  const fl=st.countries;fl.slice(0,7).forEach((c,i)=>flag(x,c,W-M-(fl.slice(0,7).length-i)*82+10,1490,72,48))}
@@ -788,10 +797,10 @@ function missUI(){const ms=S.matches.filter(m=>m.xm).sort((a,b)=>b.d.localeCompa
  el.innerHTML=ms.length?`<details class="miss"><summary>Ver os ${ms.length} jogos que não achei</summary><ul>${ms.map(m=>`<li><span>${esc(team(m.h).n)} ${m.hg}×${m.ag} ${esc(team(m.a).n)}</span><span>${esc(m.d.split('-').reverse().join('/'))}</span></li>`).join('')}</ul><p class="hint">Geralmente são campeonatos estaduais de acesso, copas regionais e jogos de base, que a ESPN não cobre.</p></details>`:''}
 async function enrich(){const btn=$('#enrBtn'),out=$('#enrMsg');const say=t=>out.textContent=t;
  if(!/^https?:/.test(location.protocol)){say('Abre pelo site publicado na Vercel pra buscar os detalhes.');return}
- const todo=S.matches.filter(m=>!m.x||m.x.none||m.x.v!==3);if(!todo.length){say('Todos os jogos que a ESPN cobre já têm detalhes.');missUI();return}
+ const recent=m=>(Date.now()-new Date(m.d+'T12:00:00'))/864e5<45;const todo=S.matches.filter(m=>!m.x||m.x.none||m.x.v!==3||(!m.x.att&&recent(m)));if(!todo.length){say('Todos os jogos que a ESPN cobre já têm detalhes.');missUI();return}
  btn.disabled=true;let done=0,miss=0;LD.on();
  for(const m of todo){const i=done+miss;LD.set(i,todo.length,`Jogo ${i+1} de ${todo.length}`,`${team(m.h).n} × ${team(m.a).n} · ${m.d.split('-').reverse().join('/')}`,done,miss);say(`Buscando na ESPN: jogo ${i+1} de ${todo.length}…`);
-  try{const b=await espFind(m);const x=b&&await espDetail(b);if(x&&(x.g.length||x.p.length)){m.x=x;delete m.xm;done++}else{if(!m.x||!m.x.src)m.xm=1;miss++}}catch(e){miss++}
+  try{const b=await espFind(m);const x=b&&await espDetail(b);if(x&&(x.g.length||x.p.length)){if(!x.att&&m.x&&m.x.att)x.att=m.x.att;m.x=x;delete m.xm;done++}else{if(!m.x||!m.x.src)m.xm=1;miss++}}catch(e){miss++}
   if((done+miss)%5===0)save()}
  LD.set(todo.length,todo.length,'Apito final',`${done} jogos com detalhes`,done,miss);
  save();await LD.off(done>0);ui();missUI();btn.disabled=false;
