@@ -104,7 +104,7 @@ select,input[type=text],input[type=number],input[type=date]{min-height:40px;font
 input[type=color]{width:38px;height:38px;border:1px solid var(--line);border-radius:50%;background:none;padding:2px;cursor:pointer}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
 .two label,.lbl{font-size:13px;color:var(--mut);display:grid;gap:6px}
-.tops{display:grid;gap:6px;max-height:240px;overflow:auto;margin-top:10px}
+.tops{display:grid;gap:6px;max-height:240px;overflow:auto;margin-top:8px}.topq{width:100%;box-sizing:border-box;margin-top:10px;min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--surf);color:var(--ink);font:inherit;font-size:14px}.tops label.hide{display:none}.tops label.on{outline:2px solid var(--acc);outline-offset:-2px}
 .tops label{display:flex;gap:10px;align-items:center;min-height:40px;padding:0 10px;border-radius:10px;background:var(--surf2);font-size:14px;cursor:pointer}
 .tops label span:last-child{margin-left:auto;color:var(--mut);white-space:nowrap}.tops input{width:18px;height:18px;accent-color:var(--acc)}
 .hint{font-size:13px;color:var(--mut);margin:6px 0 0}
@@ -193,7 +193,7 @@ footer{border-top:1px solid var(--line);font-size:13px;color:var(--mut)}
       </div>
       <div><div class="ph"><h3>Pé quente</h3></div><div class="two"><label>Teu time<select id="fav"></select></label><label>Aproveitamento do time no período (%)<input type="number" id="tpct" min="0" max="100" step="1"></label></div>
         <p class="hint">O percentual geral do time ainda é manual. Na versão com API ele vem sozinho.</p></div>
-      <div><div class="ph"><h3>Top 5</h3></div><div class="seg" id="crit"><button data-crit="ck" aria-pressed="false">Por check-ins</button><button data-crit="gols" aria-pressed="false">Por gols</button><button data-crit="pub" aria-pressed="false">Por público</button></div><div class="tops" id="tops"></div><p class="hint" id="topHint"></p></div>
+      <div><div class="ph"><h3>Top 5</h3></div><div class="seg" id="crit"><button data-crit="ck" aria-pressed="false">Por check-ins</button><button data-crit="gols" aria-pressed="false">Por gols</button><button data-crit="pub" aria-pressed="false">Por público</button></div><input type="search" id="topQ" class="topq" placeholder="Procurar jogo: time, estádio ou data" autocomplete="off"><div class="tops" id="tops"></div><p class="hint" id="topHint"></p></div>
       <div><div class="ph"><h3>Detalhes dos jogos</h3></div><button class="btn pri" type="button" id="enrBtn" style="width:100%">Buscar autores dos gols e jogadores</button><p class="hint" id="enrMsg">Puxa gols, escalações e público da ESPN. Só funciona no site publicado. Pode levar alguns minutos.</p><div id="enrMiss"></div></div>
       <div><div class="ph"><h3>Escudos</h3></div><div class="crests" id="crests"></div><p class="hint">Toca num time pra trocar ou subir um escudo que falta.</p></div>
       <div><div class="ph"><h3>Assinatura</h3></div><input type="text" id="handle" aria-label="Teu nome ou @" maxlength="28"></div>
@@ -586,7 +586,7 @@ $('#per').innerHTML=PER.map(p=>`<button data-p="${p[0]}" aria-pressed="false">${
 $('#pals').innerHTML=PALS.flatMap(g=>g[1]).map(p=>`<button class="chip" data-pal="${p[0]}" aria-pressed="false" title="${p[1]}" aria-label="${p[1]}"><i style="--a:${p[2]};--b:${p[4]}"></i></button>`).join('');
 $('#fC').innerHTML=Object.entries(COUNTRIES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
 function fixKey(){if(S.per==='car'){S.key='';return}const ks=keys(S.per);if(!ks.includes(S.key))S.key=ks[0]||''}
-function ui(){
+function ui(){if(S.crit!=='gols'&&!S.matches.some(m=>m.ck>0)&&S.matches.some(m=>m.x&&m.x.att>0))S.crit='pub';
  fixKey();document.querySelectorAll('#thumbs button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.t===S.tpl));
  document.querySelectorAll('#per button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===S.per));
  document.querySelectorAll('#who button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.who===S.who));
@@ -598,8 +598,9 @@ function ui(){
  const st=stats();const teams=[...new Map(S.matches.flatMap(m=>[m.h,m.a]).map(t=>[tkey(t),t])).values()];
  $('#fav').innerHTML=teams.map(t=>`<option value="${esc(t)}" ${tkey(t)===tkey(st.fav)?'selected':''}>${esc(team(t).n)}</option>`).join('');
  $('#tpct').value=S.tpct;$('#handle').value=S.handle;
- $('#tops').innerHTML=st.L.slice().reverse().map(m=>`<label><input type="checkbox" data-id="${esc(m.id)}" ${S.top.includes(m.id)?'checked':''}><span>${esc(team(m.h).n)} ${m.hg}×${m.ag} ${esc(team(m.a).n)}</span><span>${esc(fmtD(m.d))}</span></label>`).join('')||'<p class="hint">Sem jogos nesse período.</p>';
- $('#topHint').textContent=st.manual?`${S.top.filter(id=>st.L.some(m=>m.id===id)).length} de 5 escolhidos. Aparece nos formatos Top 5 e como jogo do ano.`:'Nenhum marcado: entra o critério acima. O export não traz check-ins, então preenche na tabela Teus jogos.';
+ const single=S.tpl===0,onIds=single?(st.top5[0]?[st.top5[0].id]:[]):st.top5.map(m=>m.id);
+ $('#tops').innerHTML=st.L.slice().reverse().map(m=>{const on=onIds.includes(m.id);return`<label class="${on?'on':''}" data-q="${esc(norm(team(m.h).n+' '+team(m.a).n+' '+m.h+' '+m.a+' '+m.g+' '+fmtD(m.d)+' '+m.d.split('-').reverse().join('/')+' '+((m.x&&m.x.lg)||'')))}"><input type="${single?'radio':'checkbox'}" name="top1" data-id="${esc(m.id)}" ${on?'checked':''}><span>${esc(team(m.h).n)} ${m.hg}×${m.ag} ${esc(team(m.a).n)}</span><span>${m.x&&m.x.att?esc(m.x.att.toLocaleString('pt-BR'))+' · ':''}${esc(fmtD(m.d))}</span></label>`}).join('')||'<p class="hint">Sem jogos nesse período.</p>';topFilter();
+ $('#topHint').textContent=single?'No Clássico entra um jogo só: escolhe o teu favorito.':st.manual?`${S.top.filter(id=>st.L.some(m=>m.id===id)).length} de 5 escolhidos. Mexe à vontade.`:`Já marquei os 5 ${st.crit.replace(/^por /,'com mais ').replace('com mais gols marcados','com mais gols').replace('com mais público no estádio','com mais público')}. Desmarca ou troca à vontade.`;
  const tc={};S.matches.forEach(m=>[m.h,m.a].forEach(t=>{const k=tkey(t);tc[k]=tc[k]||[t,0];tc[k][1]++}));
  $('#crests').innerHTML=Object.values(tc).sort((a,b)=>b[1]-a[1]).slice(0,16).map(([t])=>{const k=tkey(t),u=S.logos[k],bu=u||badgeOf(t),tm=team(t);return`<label>${bu?`<img src="${esc(bu)}" alt="">`:u?`<img src="${esc(u)}" alt="">`:`<i style="background:${esc(tm.c[0])};color:${contrast(tm.c[0].startsWith('#')?tm.c[0]:'#333333','#ffffff')>2?'#fff':'#111'}">${esc(tm.a)}</i>`}<span>${esc(tm.n)}</span><input type="file" accept="image/*" data-team="${esc(k)}" hidden>${u?`<button type="button" data-unlogo="${esc(k)}" aria-label="Tirar escudo">×</button>`:''}</label>`}).join('');
  {const ys=S.matches.map(m=>pd(m.d).y),h=S.handle||'@torcedor';$('#pName').textContent=h;$('#pAv').textContent=(h.replace('@','')[0]||'?').toUpperCase();$('#pJogos').innerHTML=`<b>${S.matches.length}</b> jogos`;$('#pDesde').textContent=ys.length?`desde ${Math.min(...ys)}`:'';$('#pEst').innerHTML=`<b>${new Set(S.matches.map(m=>m.g)).size}</b> estádios`}
@@ -627,7 +628,10 @@ $('#fav').onchange=e=>{S.fav=e.target.value;ui()};
 $('#tpct').oninput=e=>{S.tpct=Math.max(0,Math.min(100,+e.target.value||0));render();save()};
 $('#handle').oninput=e=>{S.handle=e.target.value;$('#pName').textContent=S.handle;$('#pAv').textContent=(S.handle.replace('@','')[0]||'?').toUpperCase();render();save()};
 ['#cBg','#cAcc'].forEach(id=>$(id).oninput=()=>{S.custom=[$('#cBg').value,$('#cAcc').value];ui()});
-$('#tops').onchange=e=>{const id=e.target.dataset.id;if(!id)return;if(e.target.checked){if(S.top.length>=5){e.target.checked=false;$('#topHint').textContent='Máximo de 5. Desmarca um antes.';return}S.top.push(id)}else S.top=S.top.filter(x=>x!==id);ui()};
+function topFilter(){const q=norm($('#topQ').value.trim());document.querySelectorAll('#tops label').forEach(l=>l.classList.toggle('hide',!!q&&!q.split(/\s+/).every(w=>l.dataset.q.includes(w))))}
+$('#topQ').oninput=topFilter;
+$('#tops').onchange=e=>{const id=e.target.dataset.id;if(!id)return;const st=stats();if(S.tpl===0){S.top=[id,...S.top.filter(x=>x!==id)].slice(0,5);ui();return}
+ if(!st.manual)S.top=st.top5.map(m=>m.id);if(e.target.checked){if(S.top.includes(id)){ui();return}if(S.top.length>=5){e.target.checked=false;$('#topHint').textContent='Máximo de 5. Desmarca um antes.';return}S.top.push(id)}else S.top=S.top.filter(x=>x!==id);ui()};
 $('#demoBtn').onclick=()=>{switchTo('rodrigo')};
 $('#reset').onclick=()=>{const d=defaults(S.who);Object.assign(S,d);S.career=null;ui();msg('Recap voltou aos dados originais.')};
 $('#add').onsubmit=e=>{e.preventDefault();const m={id:'m'+Date.now(),d:$('#fD').value,h:$('#fH').value.trim(),a:$('#fA').value.trim(),hg:+$('#fHG').value,ag:+$('#fAG').value,g:$('#fG').value.trim(),c:$('#fC').value};
